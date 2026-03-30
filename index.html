@@ -1,0 +1,521 @@
+<meta charset="UTF-8">
+<head>
+ 
+<style>
+@font-face {
+ font-family: 'DOSGothic';
+ src: url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_eight@1.0/DOSGothic.woff') format('woff');
+ font-weight: normal;
+ font-style: normal;
+}
+
+
+html, body {
+   margin: 0; padding: 0;
+   width: 100%; height: 100%;
+   display: flex; flex-direction: column;
+   align-items: center; justify-content: center;
+   background: #ffffff;
+   font-family: 'DOSGothic';
+   font-weight: normal;
+   overscroll-behavior: none;
+}
+
+
+.frame {
+   position: relative;
+   width: 90%;
+   max-width: 900px;
+   aspect-ratio: 2748 / 2290;
+   margin-bottom: 28px;
+   background: #f0f0f0;
+}
+@media (min-width: 768px) { .frame { width: 80%; } }
+@media (min-width: 1024px) { .frame { width: 50%; } }
+
+
+.bg-image {
+   position: absolute;
+   top:0; left:0;
+   width:100%; height:100%;
+   z-index: 10;
+   pointer-events:none;
+   object-fit: contain;
+}
+
+
+.slot {
+   position: absolute;
+   z-index:1;
+   background: rgba(0,0,0,0.05);
+   overflow:hidden;
+   cursor:pointer;
+}
+.slot img, .slot video {
+   width:100%; height:100%;
+   object-fit: cover;
+   object-position: center;
+   display: block;
+}
+
+
+#slot1 { top:26.9%; left:44.65%; width:10.8%; height:13%; }
+#slot2 { top:14.3%; left:55.4%;  width:21.5%; height:12.7%; }
+#slot3 { top:27.0%; left:76.9%;  width:10.7%; height:25.8%; }
+#slot4 { top:52.8%; left:66.15%; width:10.7%; height:12.9%; }
+#slot5 { top:65.6%; left:55.4%;  width:10.7%; height:12.9%; }
+#slot6 { top:78.5%; left:44.7%;  width:10.7%; height:12.9%; }
+#slot7 { top:65.6%; left:33.95%; width:10.7%; height:12.9%; }
+#slot8 { top:52.8%; left:23.2%;  width:10.7%; height:12.9%; }
+#slot9 { top:27.0%; left:12.5%;  width:10.7%; height:25.8%; }
+#slot10{ top:14.3%; left:23.2%;  width:21.5%; height:12.7%; }
+
+
+.controls {
+   margin-top: 24px;
+   display: flex;
+   gap: 35px;
+   justify-content: center;
+}
+.button-style{
+   width:220px;
+   padding: 22px 55px;
+   font-family: 'DOSGothic';
+   font-size: 20px;
+   background: #ffb7d5;
+   color: #fff;
+   border: none;
+   border-radius: 32px;
+   font-weight: 700;
+   letter-spacing: 2px;
+   cursor: pointer;
+   box-shadow: 0 8px 22px rgba(255,82,160,.35);
+   transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+}
+.button-style.pressed {
+ transform: scale(0.95);
+ box-shadow: 0 4px 12px rgba(0,0,0,.2);
+ background-color: #ff8fc2;
+}
+.button-style:active {
+   transform: scale(0.95);
+   box-shadow: 0 4px 12px rgba(0,0,0,.2);
+   background-color: #ff8fc2;
+}
+@media(min-width:1024px){
+   .button-style{ padding:12px 30px; font-size:15px; border-radius:24px; }
+   .controls{ margin-top:2px; }
+}
+
+
+*{ -webkit-user-select:none; user-select:none; }
+img{ -webkit-user-drag:none; user-drag:none; pointer-events:none; }
+button, a, div{ -webkit-tap-highlight-color:transparent; }
+html{ -webkit-touch-callout:none; }
+</style>
+</head>
+
+<body>
+<div class="frame" id="captureArea">
+   <div class="slot" id="slot1"></div>
+   <div class="slot video" id="slot2"></div>
+   <div class="slot video" id="slot3"></div>
+   <div class="slot video" id="slot4"></div>
+   <div class="slot" id="slot5"></div>
+   <div class="slot" id="slot6"></div>
+   <div class="slot" id="slot7"></div>
+   <div class="slot" id="slot8"></div>
+   <div class="slot video" id="slot9"></div>
+   <div class="slot" id="slot10"></div>
+   <img src="bg.png" class="bg-image" alt="">
+</div>
+
+<div class="controls" id="buttonContainer">
+   <button id="soundBtn" class="button-style">소리 켜기</button>
+   <button id="completeBtn" class="button-style">완성하기</button>
+</div>
+
+<input type="file" id="fileInput" hidden>
+ 
+
+<div id="customModal" style="display:none;">
+   <div id="modalOverlay"></div>
+   <div id="modalContent">
+       <p id="modalMessage"></p>
+
+       <button id="modalCloseBtn"></button>
+   </div>
+</div>
+
+
+
+
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+   const slots = document.querySelectorAll(".slot");
+   const fileInput = document.getElementById("fileInput");
+   const buttonContainer = document.getElementById("buttonContainer");
+   const captureArea = document.getElementById("captureArea");
+   const completeBtn = document.getElementById("completeBtn");
+   const soundBtn = document.getElementById("soundBtn");
+   
+   const slot2 = document.getElementById("slot2");
+   const slot3 = document.getElementById("slot3");
+   const slot9 = document.getElementById("slot9");
+
+   let video4 = null;
+   let currentSlot = null;
+   let isComplete = false;
+   let interactionEnabled = true;
+
+   const objectUrls = new Map();
+
+   buttonContainer.addEventListener('mousedown', handleButtonPress);
+   buttonContainer.addEventListener('mouseup', handleButtonRelease);
+   buttonContainer.addEventListener('mouseleave', handleButtonRelease);
+   buttonContainer.addEventListener('touchstart', handleButtonPress, {passive: true});
+   buttonContainer.addEventListener('touchend', handleButtonRelease);
+
+   function handleButtonPress(e) {
+       const btn = e.target.closest('.button-style');
+       if (btn) btn.classList.add('pressed');
+   }
+   function handleButtonRelease(e) {
+       const btn = e.target.closest('.button-style');
+       if (btn) btn.classList.remove('pressed');
+   }
+
+   slots.forEach(slot => {
+       slot.addEventListener('click', () => {
+           if (isComplete || !interactionEnabled) return;
+           currentSlot = slot;
+           fileInput.accept = slot.classList.contains("video") ? "video/*" : "image/*";
+           fileInput.click();
+       });
+   });
+
+   fileInput.onchange = (e) => {
+       const file = e.target.files[0];
+       if (!file || !currentSlot) return;
+
+       if (objectUrls.has(currentSlot.id)) {
+           URL.revokeObjectURL(objectUrls.get(currentSlot.id));
+       }
+
+       const newUrl = URL.createObjectURL(file);
+       objectUrls.set(currentSlot.id, newUrl);
+       currentSlot.innerHTML = "";
+
+       if (currentSlot.classList.contains("video")) {
+           const v = document.createElement("video");
+           v.src = newUrl;
+           v.loop = true;
+           v.playsInline = true;
+           v.muted = currentSlot.id !== "slot4";
+           currentSlot.appendChild(v);
+
+           if (currentSlot.id === "slot4") video4 = v;
+           else v.play().catch(()=>{});
+       } else {
+           const img = document.createElement("img");
+           img.src = newUrl;
+           currentSlot.appendChild(img);
+       }
+       fileInput.value = "";
+   };
+
+   soundBtn.onclick = () => {
+       if (!interactionEnabled) return;
+       if (!video4) return showModal("먼저 4번 슬롯에 영상을 등록해주세요  - ⩊ -");
+
+       if (video4.paused) {
+           video4.muted = true;
+           const playVideo = () => video4.play().catch(()=>{});
+           if (video4.readyState >= 3) playVideo();
+           else video4.addEventListener('canplay', playVideo, { once: true });
+       }
+
+       video4.muted = !video4.muted;
+       soundBtn.textContent = video4.muted ? "소리 켜기" : "소리 끄기";
+   };
+
+   let isPlaying = false;
+       const handlePlayLogic = async (playBtn) => {
+       const otherVideos = [slot2, slot3, slot9].map(s => s.querySelector('video')).filter(v => v);
+       const allVideos = [video4, ...otherVideos].filter(v => v);
+
+       if (!video4) return;
+
+       if (!isPlaying) {
+           playBtn.textContent = "준비 중..";
+           playBtn.style.pointerEvents = "none";
+
+           try {
+
+               await Promise.all(allVideos.map(v => {
+                   v.pause();
+                   v.currentTime = 0;
+                   return new Promise((resolve) => {
+                       if (v.readyState >= 4) resolve();
+                       else v.addEventListener('canplaythrough', resolve, { once: true });
+                   });
+               }));
+
+
+               allVideos.forEach(v => {
+                   v.loop = (v !== video4);
+                   v.muted = true;
+               });
+
+             
+               const startOthers = () => {
+                   otherVideos.forEach(v => {
+                       v.currentTime = 0;
+                       v.play().catch(() => {});
+                   });
+                   video4.removeEventListener('playing', startOthers);
+               };
+               video4.addEventListener('playing', startOthers);
+
+               video4.onended = () => {
+                   allVideos.forEach(v => {
+                       v.pause();
+                       v.currentTime = 0;
+                   });
+                   playBtn.textContent = "재생하기";
+                   isPlaying = false;
+               };
+
+               // 4. 실행
+               await video4.play();
+               video4.muted = false;
+
+               playBtn.textContent = "멈추기";
+               playBtn.style.pointerEvents = "auto";
+               isPlaying = true;
+
+           } catch (err) {
+               console.error(err);
+               playBtn.textContent = "재생하기";
+               playBtn.style.pointerEvents = "auto";
+           }
+       } else {
+
+           allVideos.forEach(v => v.pause());
+           playBtn.textContent = "재생하기";
+           isPlaying = false;
+       }
+   };
+   
+   
+   
+   completeBtn.onclick = () => {
+   if (!interactionEnabled) return;
+
+   if (objectUrls.size < 10) {
+       return showModal("먼저 유우시 ♥︎ 콜라주를 완성해주세요 - ⩊ -");
+   }
+
+
+   if (!video4) {
+       return showModal("먼저 4번 슬롯에 영상을 등록해주세요 - ⩊ -");
+   }
+
+
+   isComplete = true;
+   interactionEnabled = false;
+
+       document.querySelectorAll('video').forEach(v => {
+           v.pause();
+           v.muted = true;
+       });
+
+       captureArea.style.transition = "opacity 2s ease";
+       buttonContainer.style.transition = "opacity 2s ease";
+       captureArea.style.opacity = "0";
+       buttonContainer.style.opacity = "0";
+
+       setTimeout(() => {
+           captureArea.style.display = "none";
+           buttonContainer.style.display = "none";
+
+           const white = document.createElement("div");
+           Object.assign(white.style, {
+               position: "fixed", top: "0", left: "0", width: "100%", height: "100%",
+               background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", zIndex: "9999"
+           });
+           document.body.appendChild(white);
+
+           setTimeout(() => {
+               const text = document.createElement("div");
+               Object.assign(text.style, {
+                   fontFamily: "'DOSGothic'", color: "#848484", fontSize: "32px",
+                   opacity: "0", transition: "opacity 0.5s ease", letterSpacing: "2px"
+               });
+               white.appendChild(text);
+
+               const message = "Loading . . .";
+               let i = 1;
+               text.textContent = message[0];
+
+               requestAnimationFrame(() => {
+                   requestAnimationFrame(() => { text.style.opacity = "1"; });
+               });
+
+               setTimeout(() => {
+                   const typing = setInterval(() => {
+                       text.textContent = message.slice(0, i + 1);
+                       i++;
+                       if (i === message.length) {
+                           clearInterval(typing);
+                           setTimeout(() => {
+                               text.style.opacity = "0";
+                               setTimeout(() => {
+                                   text.remove();
+                                   setTimeout(() => {
+                                       white.remove();
+                                       buttonContainer.innerHTML = "";
+                                       
+                                       const playBtn = document.createElement("button");
+                                       playBtn.className = "button-style";
+                                       playBtn.textContent = "재생하기";
+                                       playBtn.onclick = () => handlePlayLogic(playBtn);
+
+                                       const backBtn = document.createElement("button");
+                                       backBtn.className = "button-style";
+                                       backBtn.textContent = "돌아가기";
+                                       backBtn.onclick = () => location.reload();
+
+                                       buttonContainer.appendChild(playBtn);
+                                       buttonContainer.appendChild(backBtn);
+
+                                       document.querySelectorAll('video').forEach(v => {
+                                           v.pause();
+                                           v.currentTime = 0;
+                                           v.muted = true;
+                                       });
+
+                                       captureArea.style.display = "flex";
+                                       buttonContainer.style.display = "flex";
+                                       requestAnimationFrame(() => {
+                                           captureArea.style.opacity = "1";
+                                           buttonContainer.style.opacity = "1";
+                                           captureArea.style.transition = "opacity 3s ease";
+                                           buttonContainer.style.transition = "opacity 3s ease";
+                                       });
+                                   }, 500);
+                               }, 500);
+                           }, 500);
+                       }
+                   }, 250);
+               }, 500);
+           }, 500);
+       }, 2000);
+   };
+});
+
+
+</script>
+
+
+
+
+<style>
+#customModal {
+   position: fixed;
+   top:0; left:0;
+   width:100%; height:100%;
+   display:flex;
+   align-items:center;
+   justify-content:center;
+   z-index: 99999;
+}
+
+#modalContent {
+   position: relative;
+   background-color: #ffffe0;
+   padding: 70px 80px;
+   text-align: center;
+   max-width: 700px;
+   border-radius: 16px;
+   border: 2px solid #4b2e1c;
+   z-index: 1;
+   box-shadow: none;
+}
+
+
+#modalContent p {
+   margin-bottom: 16px;
+   font-family: 'DOSGothic';
+   font-size: 18px;
+   color: #4b2e1c;
+}
+
+
+#modalOkBtn {
+   padding: 10px 20px;
+   font-family: 'DOSGothic';
+   font-size: 16px;
+   border:none;
+   border-radius: 12px;
+   background:#ffb7d5;
+   color:#fff;
+   cursor:pointer;
+}
+#modalOkBtn:active {
+   background:#ff8fc2;
+}
+
+#modalCloseBtn {
+   position: absolute;
+   bottom: 25px;
+   right: 25px;
+   width: 0;
+   height: 0;
+   border-left: 10px solid transparent;
+   border-right: 10px solid transparent;
+   border-top: 15px solid #4b2e1c;
+   cursor: pointer;
+   background: none;
+   padding: 0;
+}
+
+
+#modalCloseBtn {
+   transition: transform 0.1s;
+}
+
+#modalCloseBtn:active,
+#modalCloseBtn.touch-active {
+   transform: translateY(2px);
+}
+
+</style>
+
+<script>
+function showModal(message) {
+   const modal = document.getElementById("customModal");
+   const modalMsg = document.getElementById("modalMessage");
+   const closeBtn = document.getElementById("modalCloseBtn");
+
+   modalMsg.textContent = message;
+   modal.style.display = "flex";
+
+   closeBtn.onclick = () => {
+       modal.style.display = "none";
+   };
+}
+
+const closeBtn = document.getElementById("modalCloseBtn");
+
+closeBtn.addEventListener("touchstart", () => {
+   closeBtn.classList.add("touch-active");
+});
+closeBtn.addEventListener("touchend", () => {
+   closeBtn.classList.remove("touch-active");
+});
+
+
+</script>
